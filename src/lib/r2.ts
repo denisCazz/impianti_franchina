@@ -17,8 +17,11 @@ function r2Config() {
     process.env.R2_ENDPOINT?.trim() ||
     (accountId ? `https://${accountId}.r2.cloudflarestorage.com` : "");
 
+  // Optional folder inside the bucket, so several apps can share one bucket.
+  const prefix = (process.env.R2_PREFIX?.trim() || "").replace(/^\/+|\/+$/g, "");
+
   if (!bucket || !accessKeyId || !secretAccessKey || !endpoint) return null;
-  return { bucket, accessKeyId, secretAccessKey, endpoint };
+  return { bucket, accessKeyId, secretAccessKey, endpoint, prefix };
 }
 
 export function isR2Configured() {
@@ -38,7 +41,11 @@ function getClient() {
       },
     });
   }
-  return { client: globalForR2.r2Client, bucket: cfg.bucket };
+  return { client: globalForR2.r2Client, bucket: cfg.bucket, prefix: cfg.prefix };
+}
+
+function fullKey(prefix: string, key: string) {
+  return prefix ? `${prefix}/${key}` : key;
 }
 
 export function r2KeyFromPercorso(percorso: string) {
@@ -47,11 +54,11 @@ export function r2KeyFromPercorso(percorso: string) {
 }
 
 export async function uploadToR2(key: string, body: Buffer, contentType: string) {
-  const { client, bucket } = getClient();
+  const { client, bucket, prefix } = getClient();
   await client.send(
     new PutObjectCommand({
       Bucket: bucket,
-      Key: key,
+      Key: fullKey(prefix, key),
       Body: body,
       ContentType: contentType,
     })
@@ -59,11 +66,11 @@ export async function uploadToR2(key: string, body: Buffer, contentType: string)
 }
 
 export async function getFromR2(key: string) {
-  const { client, bucket } = getClient();
+  const { client, bucket, prefix } = getClient();
   const response = await client.send(
     new GetObjectCommand({
       Bucket: bucket,
-      Key: key,
+      Key: fullKey(prefix, key),
     })
   );
   return response;
@@ -77,9 +84,9 @@ export async function getBufferFromR2(key: string): Promise<Buffer> {
 }
 
 export async function headR2(key: string) {
-  const { client, bucket } = getClient();
+  const { client, bucket, prefix } = getClient();
   try {
-    await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+    await client.send(new HeadObjectCommand({ Bucket: bucket, Key: fullKey(prefix, key) }));
     return true;
   } catch {
     return false;
@@ -87,11 +94,11 @@ export async function headR2(key: string) {
 }
 
 export async function deleteFromR2(key: string) {
-  const { client, bucket } = getClient();
+  const { client, bucket, prefix } = getClient();
   await client.send(
     new DeleteObjectCommand({
       Bucket: bucket,
-      Key: key,
+      Key: fullKey(prefix, key),
     })
   );
 }

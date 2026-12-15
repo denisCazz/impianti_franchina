@@ -32,6 +32,8 @@ const s3 = new S3Client({
   },
 });
 const bucket = process.env.R2_BUCKET;
+const P = (process.env.R2_PREFIX || "").replace(/^\/+|\/+$/g, "");
+const k = (key) => (P ? `${P}/${key}` : key);
 
 await pool.query(`
   CREATE TABLE IF NOT EXISTS fatture (
@@ -87,8 +89,8 @@ const gz = gzipSync(
 
 const day = new Date().toISOString().slice(0, 10);
 await Promise.all([
-  s3.send(new PutObjectCommand({ Bucket: bucket, Key: `backups/db-${day}.json.gz`, Body: gz, ContentType: "application/gzip" })),
-  s3.send(new PutObjectCommand({ Bucket: bucket, Key: `backups/latest.json.gz`, Body: gz, ContentType: "application/gzip" })),
+  s3.send(new PutObjectCommand({ Bucket: bucket, Key: k(`backups/db-${day}.json.gz`), Body: gz, ContentType: "application/gzip" })),
+  s3.send(new PutObjectCommand({ Bucket: bucket, Key: k(`backups/latest.json.gz`), Body: gz, ContentType: "application/gzip" })),
 ]);
 
 await pool.query(
@@ -116,7 +118,7 @@ if (WITH_ARCHIVE) {
   let token;
   do {
     const listed = await s3.send(
-      new ListObjectsV2Command({ Bucket: bucket, Prefix: "archivio/", ContinuationToken: token })
+      new ListObjectsV2Command({ Bucket: bucket, Prefix: k("archivio/"), ContinuationToken: token })
     );
     for (const obj of listed.Contents || []) {
       if (obj.Key) existingKeys.add(obj.Key);
@@ -130,7 +132,7 @@ if (WITH_ARCHIVE) {
   async function worker() {
     while (i < files.length) {
       const f = files[i++];
-      const key = `archivio/${f.rel.replaceAll("\\", "/")}`;
+      const key = k(`archivio/${f.rel.replaceAll("\\", "/")}`);
       if (existingKeys.has(key)) {
         skipped++;
         continue;
