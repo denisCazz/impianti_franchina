@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --ink: #1c1915;
+  --paper: #f3efe6;
+  --card: #fffdf8;
+  --line: #e4dccb;
+  --green: #1d6b3a;
+  --green-dark: #134828;
+}
+
+body {
+  background:
+    radial-gradient(1200px 500px at 10% -10%, rgba(29, 107, 58, 0.08), transparent 50%),
+    var(--paper);
+  color: var(--ink);
+  font-family: "Avenir Next", "Segoe UI", sans-serif;
+}
+
+input, textarea, select, button {
+  font: inherit;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
