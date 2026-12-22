@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
-import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth";
+import { adminOnly } from "@/lib/auth";
 import { ensureReady } from "@/lib/bootstrap";
 import { query } from "@/lib/db";
 import { readStoredFileBuffer } from "@/lib/files";
@@ -13,10 +13,8 @@ export async function POST(
   request: NextRequest,
   context: { params: Promise<{ fatturaId: string }> }
 ) {
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
-  if (!verifySessionToken(token)) {
-    return NextResponse.json({ error: "Non autorizzato" }, { status: 401 });
-  }
+  const denied = await adminOnly();
+  if (denied) return denied;
   await ensureReady();
 
   const { fatturaId: rawId } = await context.params;

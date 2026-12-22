@@ -32,12 +32,14 @@ export function ImpiantoDetail({
   documenti,
   fatture,
   r2Active,
+  admin,
 }: {
   impianto: Impianto;
   interventi: Intervento[];
   documenti: Documento[];
   fatture: Fattura[];
   r2Active: boolean;
+  admin: boolean;
 }) {
   const router = useRouter();
   const docInputRef = useRef<HTMLInputElement>(null);
@@ -152,9 +154,11 @@ export function ImpiantoDetail({
             {impianto.matricola ? ` · Matricola ${impianto.matricola}` : ""}
           </p>
         </div>
-        <button onClick={() => setEditing((value) => !value)} className="rounded-xl border border-[#e4dccb] bg-white px-3 py-2 text-sm font-medium">
-          {editing ? "Chiudi modifica" : "Modifica scheda"}
-        </button>
+        {admin && (
+          <button onClick={() => setEditing((value) => !value)} className="rounded-xl border border-[#e4dccb] bg-white px-3 py-2 text-sm font-medium">
+            {editing ? "Chiudi modifica" : "Modifica scheda"}
+          </button>
+        )}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
@@ -168,7 +172,7 @@ export function ImpiantoDetail({
         ))}
       </div>
 
-      {editing ? (
+      {admin && editing ? (
         <form action={saveImpiantoAction} className="grid gap-3 rounded-2xl border border-[#e4dccb] bg-[#fffdf8] p-4 sm:grid-cols-2">
           <input type="hidden" name="id" value={impianto.id} />
           <Field label="Nome" name="nome" defaultValue={impianto.nome} />
@@ -242,6 +246,7 @@ export function ImpiantoDetail({
               <div>
                 <p className="tabular text-xs font-semibold text-[#1d6b3a]">{formatDate(item.data)}</p>
                 <p className="text-sm">{item.descrizione}</p>
+                {item.autore && <p className="text-xs text-[#7a7368]">{item.autore}</p>}
               </div>
               {item.origine === "manuale" && (
                 <form action={deleteInterventoAction}>
@@ -256,7 +261,7 @@ export function ImpiantoDetail({
         </ul>
       </section>
 
-      <FattureSection impiantoId={impianto.id} initialFatture={fatture} r2Active={r2Active} />
+      <FattureSection impiantoId={impianto.id} initialFatture={fatture} r2Active={r2Active} admin={admin} />
 
       {foto.length > 0 && (
         <section className="rounded-2xl border border-[#e4dccb] bg-[#fffdf8] p-4">
@@ -302,18 +307,20 @@ export function ImpiantoDetail({
                     <p title={file.nome} className="line-clamp-2 min-w-0 flex-1 break-words text-sm font-medium leading-snug text-[#1c1915]">
                       {file.nome.replace(/\.[a-z0-9]{1,5}$/i, "")}
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => startRename(file)}
-                      title="Rinomina foto"
-                      aria-label={`Rinomina ${file.nome}`}
-                      className="shrink-0 rounded-md border border-[#e4dccb] bg-white p-1 text-[#5c564c] hover:border-[#1d6b3a] hover:text-[#1d6b3a]"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
+                    {admin && (
+                      <button
+                        type="button"
+                        onClick={() => startRename(file)}
+                        title="Rinomina foto"
+                        aria-label={`Rinomina ${file.nome}`}
+                        className="shrink-0 rounded-md border border-[#e4dccb] bg-white p-1 text-[#5c564c] hover:border-[#1d6b3a] hover:text-[#1d6b3a]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
                 )}
-                {!file.percorso.startsWith("archivio/") && (
+                {admin && !file.percorso.startsWith("archivio/") && (
                   <button
                     type="button"
                     onClick={() => void handleDeleteDoc(file)}
@@ -347,44 +354,46 @@ export function ImpiantoDetail({
           />
         </div>
 
-        <div
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragOverDoc(true);
-          }}
-          onDragLeave={() => setDragOverDoc(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragOverDoc(false);
-            void handleDocumentUpload(e.dataTransfer.files);
-          }}
-          className={`mt-3 flex flex-col items-center justify-between gap-3 rounded-2xl border-2 border-dashed p-4 transition sm:flex-row ${
-            dragOverDoc ? "border-[#1d6b3a] bg-emerald-50/70" : "border-[#d8cebb] bg-[#fbf8f1]"
-          }`}
-        >
-          <input
-            ref={docInputRef}
-            type="file"
-            multiple
-            className="hidden"
-            onChange={(e) => void handleDocumentUpload(e.target.files)}
-          />
-          <div className="text-center sm:text-left">
-            <p className="text-sm font-semibold text-[#1c1915]">Carica libretti, polizze, foto o documenti</p>
-            <p className="text-xs text-[#6b645a]">
-              Trascina uno o più file qui oppure clicca il tasto per scegliere (caricamento immediato).
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={uploadingDoc}
-            onClick={() => docInputRef.current?.click()}
-            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#1c1915] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#332e27] disabled:opacity-60"
+        {admin && (
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragOverDoc(true);
+            }}
+            onDragLeave={() => setDragOverDoc(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragOverDoc(false);
+              void handleDocumentUpload(e.dataTransfer.files);
+            }}
+            className={`mt-3 flex flex-col items-center justify-between gap-3 rounded-2xl border-2 border-dashed p-4 transition sm:flex-row ${
+              dragOverDoc ? "border-[#1d6b3a] bg-emerald-50/70" : "border-[#d8cebb] bg-[#fbf8f1]"
+            }`}
           >
-            {uploadingDoc ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-            {uploadingDoc ? "Caricamento…" : "Carica file"}
-          </button>
-        </div>
+            <input
+              ref={docInputRef}
+              type="file"
+              multiple
+              className="hidden"
+              onChange={(e) => void handleDocumentUpload(e.target.files)}
+            />
+            <div className="text-center sm:text-left">
+              <p className="text-sm font-semibold text-[#1c1915]">Carica libretti, polizze, foto o documenti</p>
+              <p className="text-xs text-[#6b645a]">
+                Trascina uno o più file qui oppure clicca il tasto per scegliere (caricamento immediato).
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={uploadingDoc}
+              onClick={() => docInputRef.current?.click()}
+              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#1c1915] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#332e27] disabled:opacity-60"
+            >
+              {uploadingDoc ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+              {uploadingDoc ? "Caricamento…" : "Carica file"}
+            </button>
+          </div>
+        )}
 
         {docFeedback && (
           <p
@@ -419,7 +428,7 @@ export function ImpiantoDetail({
                         <span className="text-xs text-[#7a7368]">{sizeLabel(file.bytes)}</span>
                       </span>
                     </a>
-                    {!file.percorso.startsWith("archivio/") && (
+                    {admin && !file.percorso.startsWith("archivio/") && (
                       <button
                         type="button"
                         onClick={() => void handleDeleteDoc(file)}

@@ -1,11 +1,31 @@
 import fs from "fs/promises";
 import path from "path";
-import { hashPassword } from "./auth";
 import { backupDatabaseToR2 } from "./backup";
 import { query } from "./db";
 import { listArchiveFiles, listUploadFiles, resolveStored } from "./files";
+import { checkPassword, hashPassword } from "./password";
 
 const globalForBoot = globalThis as unknown as { impiantiReady?: Promise<void> };
+
+export function emailAdmin() {
+  return (process.env.ADMIN_EMAIL || "admin@franchina.it").trim().toLowerCase();
+}
+
+// The main admin always exists, and its password follows ADMIN_PASSWORD:
+// to reset it, change the variable and restart.
+async function syncAdmin() {
+  const password = process.env.ADMIN_PASSWORD;
+  if (!password) throw new Error("ADMIN_PASSWORD mancante");
+  const email = emailAdmin();
+  const found = await query<{ password_hash: string }>(`SELECT password_hash FROM users WHERE email = $1`, [email]);
+  const current = found.rows[0]?.password_hash;
+  await query(
+    `INSERT INTO users (email, nome, password_hash, ruolo, attivo)
+     VALUES ($1, 'Amministrazione Franchina', $2, 'admin', true)
+     ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, ruolo = 'admin', attivo = true`,
+    [email, current && checkPassword(password, current) ? current : hashPassword(password)]
+  );
+}
 
 async function setup() {
   await query(`
@@ -15,6 +35,9 @@ async function setup() {
       nome TEXT NOT NULL,
       password_hash TEXT NOT NULL
     );
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS ruolo TEXT NOT NULL DEFAULT 'operatore' CHECK (ruolo IN ('admin', 'operatore'));
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS aziende TEXT[] NOT NULL DEFAULT '{}';
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS attivo BOOLEAN NOT NULL DEFAULT true;
     CREATE TABLE IF NOT EXISTS impianti (
       id SERIAL PRIMARY KEY,
       numero INTEGER,
@@ -51,6 +74,7 @@ async function setup() {
       origine TEXT NOT NULL DEFAULT 'manuale',
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
+    ALTER TABLE interventi ADD COLUMN IF NOT EXISTS autore TEXT;
     CREATE TABLE IF NOT EXISTS documenti (
       id SERIAL PRIMARY KEY,
       impianto_id INTEGER REFERENCES impianti(id) ON DELETE SET NULL,
@@ -94,17 +118,7 @@ async function setup() {
     );
   `);
 
-  const email = (process.env.ADMIN_EMAIL || "admin@franchina.it").toLowerCase();
-  const password = process.env.ADMIN_PASSWORD;
-  if (!password) throw new Error("ADMIN_PASSWORD mancante");
-  // The password always follows the environment, so changing ADMIN_PASSWORD and
-  // restarting is enough to reset it.
-  await query(
-    `INSERT INTO users (email, nome, password_hash)
-     VALUES ($1, $2, $3)
-     ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash`,
-    [email, "Amministrazione Franchina", hashPassword(password)]
-  );
+  await syncAdmin();
 
   await syncDocuments();
   backupDatabaseToR2(false).catch(() => {});

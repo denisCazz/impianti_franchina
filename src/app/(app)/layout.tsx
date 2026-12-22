@@ -21,7 +21,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </span>
           </Link>
           <div className="flex items-center gap-3 text-sm">
-            <span className="hidden text-emerald-100 sm:inline">{user.email}</span>
+            {user.ruolo === "admin" && (
+              <Link href="/persone" className="rounded-lg px-3 py-1.5 font-medium hover:bg-white/10">Persone</Link>
+            )}
+            <span className="hidden text-emerald-100 sm:inline">{user.nome}</span>
             <form action={logoutAction}>
               <button className="rounded-lg border border-white/20 px-3 py-1.5 text-sm hover:bg-white/10">Esci</button>
             </form>

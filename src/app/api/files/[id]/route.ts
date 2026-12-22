@@ -1,26 +1,28 @@
 import fs from "fs";
 import { NextRequest, NextResponse } from "next/server";
-import { verifySessionToken, SESSION_COOKIE } from "@/lib/auth";
+import { currentUser } from "@/lib/auth";
 import { ensureReady } from "@/lib/bootstrap";
 import { query } from "@/lib/db";
 import { inlineKind, mimeFor, resolveStored } from "@/lib/files";
+import { vedeAzienda } from "@/lib/ruoli";
 import { getFromR2, r2KeyFromPercorso } from "@/lib/r2";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
-  if (!verifySessionToken(token)) {
-    return NextResponse.json({ error: "Non autorizzato" }, { status: 401 });
-  }
+  const user = await currentUser();
+  if (!user) return NextResponse.json({ error: "Non autorizzato" }, { status: 401 });
   await ensureReady();
   const { id } = await context.params;
-  const found = await query<{ percorso: string; nome: string }>(
-    `SELECT percorso, nome FROM documenti WHERE id = $1`,
+  const found = await query<{ percorso: string; nome: string; azienda: string | null }>(
+    `SELECT d.percorso, d.nome, v.azienda
+     FROM documenti d LEFT JOIN impianti v ON v.id = d.impianto_id
+     WHERE d.id = $1`,
     [Number(id)]
   );
   const doc = found.rows[0];
-  if (!doc) return NextResponse.json({ error: "File non trovato" }, { status: 404 });
+  // Files of other companies, or not linked to anything, do not exist for an operator.
+  if (!doc || !vedeAzienda(user, doc.azienda)) return NextResponse.json({ error: "File non trovato" }, { status: 404 });
 
   const inline = inlineKind(doc.nome);
   const encoded = encodeURIComponent(doc.nome);

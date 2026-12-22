@@ -63,10 +63,12 @@ export function FattureSection({
   impiantoId,
   initialFatture,
   r2Active,
+  admin,
 }: {
   impiantoId: number;
   initialFatture: Fattura[];
   r2Active: boolean;
+  admin: boolean;
 }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -162,45 +164,47 @@ export function FattureSection({
         </span>
       </div>
 
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragOver(true);
-        }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragOver(false);
-          void handleFiles(e.dataTransfer.files);
-        }}
-        className={`mt-3 flex flex-col items-center justify-between gap-3 rounded-2xl border-2 border-dashed p-4 transition sm:flex-row ${
-          dragOver ? "border-[#1d6b3a] bg-emerald-50/70" : "border-[#d8cebb] bg-[#fbf8f1]"
-        }`}
-      >
-        <input
-          ref={inputRef}
-          type="file"
-          multiple
-          accept=".pdf,.xml,.p7m,image/*"
-          className="hidden"
-          onChange={(e) => void handleFiles(e.target.files)}
-        />
-        <div className="text-center sm:text-left">
-          <p className="text-sm font-semibold text-[#1c1915]">Carica una fattura (PDF, foto, XML o .p7m)</p>
-          <p className="text-xs text-[#6b645a]">
-            Trascina qui il file oppure usa il tasto: estrae attività e costi nella tabellina e salva su cloud.
-          </p>
-        </div>
-        <button
-          type="button"
-          disabled={uploading}
-          onClick={() => inputRef.current?.click()}
-          className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#1d6b3a] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#134828] disabled:opacity-60"
+      {admin && (
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragOver(true);
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragOver(false);
+            void handleFiles(e.dataTransfer.files);
+          }}
+          className={`mt-3 flex flex-col items-center justify-between gap-3 rounded-2xl border-2 border-dashed p-4 transition sm:flex-row ${
+            dragOver ? "border-[#1d6b3a] bg-emerald-50/70" : "border-[#d8cebb] bg-[#fbf8f1]"
+          }`}
         >
-          {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FilePlus2 className="h-4 w-4" />}
-          {uploading ? "Salvataggio ed estrazione…" : "Carica fattura"}
-        </button>
-      </div>
+          <input
+            ref={inputRef}
+            type="file"
+            multiple
+            accept=".pdf,.xml,.p7m,image/*"
+            className="hidden"
+            onChange={(e) => void handleFiles(e.target.files)}
+          />
+          <div className="text-center sm:text-left">
+            <p className="text-sm font-semibold text-[#1c1915]">Carica una fattura (PDF, foto, XML o .p7m)</p>
+            <p className="text-xs text-[#6b645a]">
+              Trascina qui il file oppure usa il tasto: estrae attività e costi nella tabellina e salva su cloud.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={uploading}
+            onClick={() => inputRef.current?.click()}
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#1d6b3a] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#134828] disabled:opacity-60"
+          >
+            {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FilePlus2 className="h-4 w-4" />}
+            {uploading ? "Salvataggio ed estrazione…" : "Carica fattura"}
+          </button>
+        </div>
+      )}
 
       {feedback && (
         <p
@@ -221,6 +225,7 @@ export function FattureSection({
           <FatturaCard
             key={fattura.id}
             fattura={fattura}
+            admin={admin}
             onUpdated={(updated) => {
               setFatture((prev) => prev.map((f) => (f.id === updated.id ? updated : f)));
               router.refresh();
@@ -245,11 +250,13 @@ export function FattureSection({
 
 function FatturaCard({
   fattura,
+  admin,
   onUpdated,
   onDeleted,
   onCopiedToIntervento,
 }: {
   fattura: Fattura;
+  admin: boolean;
   onUpdated: (updated: Fattura) => void;
   onDeleted: (id: number) => void;
   onCopiedToIntervento: () => void;
@@ -422,41 +429,45 @@ function FatturaCard({
               <ExternalLink className="h-3.5 w-3.5" /> Apri file
             </a>
           )}
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => (editing ? setEditing(false) : startEdit())}
-            className="inline-flex items-center gap-1 rounded-lg border border-[#e4dccb] bg-white px-2.5 py-1.5 text-xs font-medium text-[#3f3a33] hover:border-[#1d6b3a]"
-          >
-            <Pencil className="h-3.5 w-3.5" /> {editing ? "Annulla" : "Modifica tabella"}
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void copyToIntervento()}
-            title="Copia attività e costo nello storico interventi"
-            className="inline-flex items-center gap-1 rounded-lg border border-[#e4dccb] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1d6b3a] hover:border-[#1d6b3a]"
-          >
-            <Wrench className="h-3.5 w-3.5" /> Segna in interventi
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void reanalyze()}
-            title="Rianalizza il file fattura"
-            className="inline-flex items-center gap-1 rounded-lg border border-[#e4dccb] bg-white px-2 py-1.5 text-xs text-[#6b645a] hover:border-[#1d6b3a]"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void handleDelete()}
-            title="Elimina fattura"
-            className="inline-flex items-center gap-1 rounded-lg border border-[#e4dccb] bg-white px-2 py-1.5 text-xs text-red-700 hover:border-red-300 hover:bg-red-50"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-          </button>
+          {admin && (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => (editing ? setEditing(false) : startEdit())}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#e4dccb] bg-white px-2.5 py-1.5 text-xs font-medium text-[#3f3a33] hover:border-[#1d6b3a]"
+              >
+                <Pencil className="h-3.5 w-3.5" /> {editing ? "Annulla" : "Modifica tabella"}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void copyToIntervento()}
+                title="Copia attività e costo nello storico interventi"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#e4dccb] bg-white px-2.5 py-1.5 text-xs font-medium text-[#1d6b3a] hover:border-[#1d6b3a]"
+              >
+                <Wrench className="h-3.5 w-3.5" /> Segna in interventi
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void reanalyze()}
+                title="Rianalizza il file fattura"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#e4dccb] bg-white px-2 py-1.5 text-xs text-[#6b645a] hover:border-[#1d6b3a]"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} />
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleDelete()}
+                title="Elimina fattura"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#e4dccb] bg-white px-2 py-1.5 text-xs text-red-700 hover:border-red-300 hover:bg-red-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </>
+          )}
         </div>
       </div>
 
@@ -653,15 +664,17 @@ function FatturaCard({
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-[#6b645a]">
           <span>
-            {fattura.note || "Nessuna riga estratta automaticamente. Clicca su «Modifica tabella» per inserire attività e costi."}
+            {fattura.note || `Nessuna riga estratta automaticamente.${admin ? " Clicca su «Modifica tabella» per inserire attività e costi." : ""}`}
           </span>
-          <button
-            type="button"
-            onClick={startEdit}
-            className="font-semibold text-[#1d6b3a] hover:underline"
-          >
-            + Compila tabellina
-          </button>
+          {admin && (
+            <button
+              type="button"
+              onClick={startEdit}
+              className="font-semibold text-[#1d6b3a] hover:underline"
+            >
+              + Compila tabellina
+            </button>
+          )}
         </div>
       )}
     </div>

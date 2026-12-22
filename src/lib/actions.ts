@@ -2,11 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
-import { SESSION_COOKIE, checkPassword, createSessionToken, requireUser } from "./auth";
-import { ensureReady } from "./bootstrap";
+import { cookies, headers } from "next/headers";
+import { SESSION_COOKIE, apriSessione, requireAdmin, requireImpianto } from "./auth";
+import { emailAdmin, ensureReady } from "./bootstrap";
 import { query } from "./db";
 import { saveStoredFile } from "./files";
+import { checkPassword } from "./password";
 import { AZIENDE, SEZIONI } from "./aziende";
 
 function clean(value: FormDataEntryValue | null) {
@@ -21,26 +22,32 @@ function cleanDate(value: FormDataEntryValue | null) {
   return text;
 }
 
+// Basic brute-force brake on the login, per IP.
+const globalForLogin = globalThis as unknown as { loginFails?: Map<string, { n: number; t: number }> };
+const fails = (globalForLogin.loginFails ??= new Map());
+
 export async function loginAction(_state: { error: string } | null, formData: FormData) {
   await ensureReady();
-  const email = String(formData.get("email") || "").trim().toLowerCase();
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  const f = fails.get(ip) || { n: 0, t: 0 };
+  const recente = Date.now() - f.t < 10 * 60_000;
+  if (f.n >= 8 && recente) return { error: "Troppi tentativi. Riprova tra 10 minuti." };
+
+  const given = String(formData.get("email") || "").trim().toLowerCase();
+  // "admin" is accepted as a short name for the main account, as on the site.
+  const email = given === "admin" ? emailAdmin() : given;
   const password = String(formData.get("password") || "");
-  const found = await query<{ password_hash: string }>(
-    `SELECT password_hash FROM users WHERE email = $1`,
+  const found = await query<{ id: number; password_hash: string }>(
+    `SELECT id, password_hash FROM users WHERE email = $1 AND attivo`,
     [email]
   );
   const user = found.rows[0];
   if (!user || !checkPassword(password, user.password_hash)) {
+    fails.set(ip, { n: recente ? f.n + 1 : 1, t: Date.now() });
     return { error: "Email o password non validi." };
   }
-  const jar = await cookies();
-  jar.set(SESSION_COOKIE, createSessionToken(email), {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 30,
-  });
+  fails.delete(ip);
+  await apriSessione(user);
   redirect("/");
 }
 
@@ -51,7 +58,7 @@ export async function logoutAction() {
 }
 
 export async function createImpiantoAction(_state: { error: string } | null, formData: FormData) {
-  await requireUser();
+  await requireAdmin();
   await ensureReady();
   const azienda = String(formData.get("azienda") || "");
   const sezione = String(formData.get("sezione") || "");
@@ -80,7 +87,7 @@ export async function createImpiantoAction(_state: { error: string } | null, for
 }
 
 export async function saveImpiantoAction(formData: FormData) {
-  await requireUser();
+  await requireAdmin();
   const id = Number(formData.get("id"));
   if (!id) throw new Error("Impianto mancante");
   const sezione = String(formData.get("sezione") || "");
@@ -133,35 +140,35 @@ export async function saveImpiantoAction(formData: FormData) {
 }
 
 export async function saveNoteAction(formData: FormData) {
-  await requireUser();
   const id = Number(formData.get("id"));
+  await requireImpianto(id);
   const note = String(formData.get("note") || "");
   await query(`UPDATE impianti SET note = $2, updated_at = now() WHERE id = $1`, [id, note]);
   revalidatePath(`/impianti/${id}`);
 }
 
 export async function addInterventoAction(formData: FormData) {
-  await requireUser();
   const id = Number(formData.get("id"));
+  const user = await requireImpianto(id);
   const descrizione = String(formData.get("descrizione") || "").trim();
   if (!descrizione) return;
   await query(
-    `INSERT INTO interventi (impianto_id, data, descrizione, origine) VALUES ($1, $2, $3, 'manuale')`,
-    [id, cleanDate(formData.get("data")), descrizione]
+    `INSERT INTO interventi (impianto_id, data, descrizione, origine, autore) VALUES ($1, $2, $3, 'manuale', $4)`,
+    [id, cleanDate(formData.get("data")), descrizione, user.nome]
   );
   revalidatePath(`/impianti/${id}`);
 }
 
 export async function deleteInterventoAction(formData: FormData) {
-  await requireUser();
   const id = Number(formData.get("id"));
   const impiantoId = Number(formData.get("impianto_id"));
+  await requireImpianto(impiantoId);
   await query(`DELETE FROM interventi WHERE id = $1 AND impianto_id = $2 AND origine = 'manuale'`, [id, impiantoId]);
   revalidatePath(`/impianti/${impiantoId}`);
 }
 
 export async function uploadFileAction(formData: FormData) {
-  await requireUser();
+  await requireAdmin();
   const id = Number(formData.get("id"));
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return;
