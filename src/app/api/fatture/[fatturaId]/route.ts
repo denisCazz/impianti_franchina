@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { adminOnly } from "@/lib/auth";
 import { ensureReady } from "@/lib/bootstrap";
 import { query } from "@/lib/db";
-import { deleteStoredFile } from "@/lib/files";
+import { eliminaFattura, inserisciVoci } from "@/lib/fatture";
 import { listFatture } from "@/lib/impianti";
 
 export const dynamic = "force-dynamic";
@@ -97,23 +97,7 @@ export async function PATCH(
       }))
       .filter((v) => v.attivita.length > 0);
 
-    if (valid.length > 0) {
-      await query(
-        `INSERT INTO fattura_voci (fattura_id, ordine, attivita, quantita, prezzo_unitario, costo, iva_percent)
-         SELECT $1, u.ordine, u.attivita, u.quantita, u.prezzo_unitario, u.costo, u.iva_percent
-         FROM unnest($2::int[], $3::text[], $4::numeric[], $5::numeric[], $6::numeric[], $7::numeric[])
-           AS u(ordine, attivita, quantita, prezzo_unitario, costo, iva_percent)`,
-        [
-          fatturaId,
-          valid.map((_, i) => i),
-          valid.map((v) => v.attivita),
-          valid.map((v) => v.quantita),
-          valid.map((v) => v.prezzo_unitario),
-          valid.map((v) => v.costo),
-          valid.map((v) => v.iva_percent),
-        ]
-      );
-    }
+    await inserisciVoci(fatturaId, valid);
   }
 
   revalidatePath(`/impianti/${impiantoId}`);
@@ -134,23 +118,10 @@ export async function DELETE(
   const fatturaId = Number(rawId);
   if (!fatturaId) return NextResponse.json({ error: "ID fattura non valido" }, { status: 400 });
 
-  const found = await query<{ impianto_id: number; documento_id: number | null; percorso: string | null }>(
-    `SELECT f.impianto_id, f.documento_id, d.percorso
-     FROM fatture f
-     LEFT JOIN documenti d ON d.id = f.documento_id
-     WHERE f.id = $1`,
-    [fatturaId]
-  );
-  const row = found.rows[0];
-  if (!row) return NextResponse.json({ error: "Fattura non trovata" }, { status: 404 });
-
-  await query(`DELETE FROM fatture WHERE id = $1`, [fatturaId]);
-  if (row.documento_id && row.percorso && !row.percorso.startsWith("archivio/")) {
-    await deleteStoredFile(row.percorso).catch(() => {});
-    await query(`DELETE FROM documenti WHERE id = $1`, [row.documento_id]);
-  }
+  const impiantoId = await eliminaFattura(fatturaId);
+  if (!impiantoId) return NextResponse.json({ error: "Fattura non trovata" }, { status: 404 });
 
   revalidatePath("/");
-  revalidatePath(`/impianti/${row.impianto_id}`);
+  revalidatePath(`/impianti/${impiantoId}`);
   return NextResponse.json({ ok: true });
 }

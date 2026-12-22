@@ -3,13 +3,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { adminOnly } from "@/lib/auth";
 import { ensureReady } from "@/lib/bootstrap";
 import { query } from "@/lib/db";
+import { descrizioneFattura } from "@/lib/fatture";
 import { listFatture } from "@/lib/impianti";
 
 export const dynamic = "force-dynamic";
-
-function euro(n: number) {
-  return new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" }).format(n);
-}
 
 export async function POST(
   request: NextRequest,
@@ -31,19 +28,6 @@ export async function POST(
   const fattura = all.find((f) => f.id === fatturaId);
   if (!fattura) return NextResponse.json({ error: "Fattura non trovata" }, { status: 404 });
 
-  const summaryVoci =
-    fattura.voci.length > 0
-      ? fattura.voci.map((v) => `${v.attivita} (${euro(v.costo)})`).join("; ")
-      : fattura.documento_nome || "Fattura manutenzione";
-
-  const parts = [
-    fattura.fornitore ? `${fattura.fornitore}` : null,
-    fattura.numero ? `Fatt. ${fattura.numero}` : null,
-    summaryVoci,
-    fattura.totale !== null ? `Tot. ${euro(fattura.totale)}` : null,
-  ].filter(Boolean);
-
-  const descrizione = parts.join(" · ");
   const inserted = await query<{
     id: number;
     impianto_id: number;
@@ -55,7 +39,7 @@ export async function POST(
     `INSERT INTO interventi (impianto_id, data, descrizione, origine)
      VALUES ($1, $2, $3, 'manuale')
      RETURNING *`,
-    [impiantoId, fattura.data, descrizione]
+    [impiantoId, fattura.data, descrizioneFattura(fattura)]
   );
 
   revalidatePath(`/impianti/${impiantoId}`);

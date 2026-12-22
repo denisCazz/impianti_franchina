@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { adminOnly } from "@/lib/auth";
 import { ensureReady } from "@/lib/bootstrap";
 import { query } from "@/lib/db";
+import { inserisciVoci } from "@/lib/fatture";
 import { readStoredFileBuffer } from "@/lib/files";
 import { extractInvoiceData } from "@/lib/invoice-extractor";
 import { listFatture } from "@/lib/impianti";
@@ -66,21 +67,7 @@ export async function POST(
 
   if (extracted.voci.length > 0) {
     await query(`DELETE FROM fattura_voci WHERE fattura_id = $1`, [fatturaId]);
-    await query(
-      `INSERT INTO fattura_voci (fattura_id, ordine, attivita, quantita, prezzo_unitario, costo, iva_percent)
-       SELECT $1, u.ordine, u.attivita, u.quantita, u.prezzo_unitario, u.costo, u.iva_percent
-       FROM unnest($2::int[], $3::text[], $4::numeric[], $5::numeric[], $6::numeric[], $7::numeric[])
-         AS u(ordine, attivita, quantita, prezzo_unitario, costo, iva_percent)`,
-      [
-        fatturaId,
-        extracted.voci.map((_, i) => i),
-        extracted.voci.map((v) => v.attivita),
-        extracted.voci.map((v) => v.quantita),
-        extracted.voci.map((v) => v.prezzo_unitario),
-        extracted.voci.map((v) => v.costo),
-        extracted.voci.map((v) => v.iva_percent),
-      ]
-    );
+    await inserisciVoci(fatturaId, extracted.voci);
   }
 
   revalidatePath(`/impianti/${row.impianto_id}`);
