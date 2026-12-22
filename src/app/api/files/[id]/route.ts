@@ -1,5 +1,6 @@
 import fs from "fs";
 import { NextRequest, NextResponse } from "next/server";
+import { permessoFile } from "@/lib/assistente-accessi";
 import { currentUser } from "@/lib/auth";
 import { ensureReady } from "@/lib/bootstrap";
 import { query } from "@/lib/db";
@@ -10,10 +11,15 @@ import { getFromR2, r2KeyFromPercorso } from "@/lib/r2";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  const user = await currentUser();
-  if (!user) return NextResponse.json({ error: "Non autorizzato" }, { status: 401 });
   await ensureReady();
   const { id } = await context.params;
+  const permesso = request.nextUrl.searchParams.get("permesso");
+  const daChat = await permessoFile(permesso, `/api/files/${id}`);
+  const user = daChat ? null : await currentUser();
+  if (!daChat && !user) {
+    const error = permesso ? "Link scaduto: riapri la chat dell'assistente e tocca di nuovo il documento" : "Non autorizzato";
+    return NextResponse.json({ error }, { status: 401 });
+  }
   const found = await query<{ percorso: string; nome: string; azienda: string | null }>(
     `SELECT d.percorso, d.nome, v.azienda
      FROM documenti d LEFT JOIN impianti v ON v.id = d.impianto_id
@@ -22,7 +28,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
   );
   const doc = found.rows[0];
   // Files of other companies, or not linked to anything, do not exist for an operator.
-  if (!doc || !vedeAzienda(user, doc.azienda)) return NextResponse.json({ error: "File non trovato" }, { status: 404 });
+  if (!doc || (user && !vedeAzienda(user, doc.azienda))) return NextResponse.json({ error: "File non trovato" }, { status: 404 });
 
   const inline = inlineKind(doc.nome);
   const encoded = encodeURIComponent(doc.nome);
@@ -30,6 +36,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     "Content-Type": mimeFor(doc.nome),
     "Content-Disposition": `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encoded}`,
     "Cache-Control": "private, max-age=3600",
+    "Referrer-Policy": "no-referrer",
   };
 
   if (doc.percorso.startsWith("r2/")) {

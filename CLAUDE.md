@@ -11,3 +11,8 @@
 - L'admin entra anche dalla dashboard del sito Franchina: token firmato con `INTEGRAZIONE_TOKEN`
   (stesso valore nel sito), valido un minuto e una sola volta, verificato in `src/lib/sso.ts`.
 
+## Assistente (messaggi e vocali)
+
+- La chat sta nel repo `assistente-gestionale`, uguale per tutte le app. Qui ci sono solo gli strumenti
+  sugli impianti (`src/lib/assistente.ts`), chiamati dal servizio con `ASSISTENTE_TOKEN`.
+- È riservato agli admin. Chi aggiunge un campo o una sezione all'impianto aggiorna anche gli strumenti.

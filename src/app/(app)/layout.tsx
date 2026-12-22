@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Assistente } from "@/components/Assistente";
 import { logoutAction } from "@/lib/actions";
 import { currentUser } from "@/lib/auth";
 
@@ -31,7 +32,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </div>
         </div>
       </header>
-      <div className="mx-auto max-w-6xl px-4 py-6">{children}</div>
+      <div className="mx-auto max-w-6xl px-4 pt-6 pb-28">{children}</div>
+      {user.ruolo === "admin" && process.env.ASSISTENTE_URL && process.env.ASSISTENTE_TOKEN && <Assistente url={process.env.ASSISTENTE_URL} />}
     </div>
   );
 }
