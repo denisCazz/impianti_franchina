@@ -34,6 +34,7 @@ export type Intervento = {
   descrizione: string;
   origine: string;
   created_at: string;
+  autore: string | null;
 };
 
 export type Documento = {

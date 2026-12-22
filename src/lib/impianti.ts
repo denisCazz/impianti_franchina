@@ -3,7 +3,8 @@ import { ensureReady } from "./bootstrap";
 import { query } from "./db";
 import type { Documento, Fattura, FatturaVoce, Intervento, Impianto } from "./types";
 
-export async function listImpianti() {
+// aziende: the companies to include, or null for all of them (see aziendeVisibili).
+export async function listImpianti(aziende: string[] | null) {
   await ensureReady();
   const result = await query<Impianto & { documenti: number; foto: number }>(
     `
@@ -12,6 +13,7 @@ export async function listImpianti() {
       count(d.id) FILTER (WHERE d.nome ~* '\\.(jpe?g|png|webp|gif)$')::int AS foto
     FROM impianti v
     LEFT JOIN documenti d ON d.impianto_id = v.id
+    WHERE $3::text[] IS NULL OR v.azienda = ANY($3::text[])
     GROUP BY v.id
     ORDER BY array_position($1::text[], v.azienda) NULLS LAST,
       array_position($2::text[], v.sezione) NULLS LAST,
@@ -19,7 +21,7 @@ export async function listImpianti() {
       v.numero NULLS LAST,
       v.nome
   `,
-    [AZIENDE, SEZIONI]
+    [AZIENDE, SEZIONI, aziende]
   );
   return result.rows;
 }

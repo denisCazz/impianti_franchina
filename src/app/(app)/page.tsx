@@ -1,8 +1,11 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { ImpiantiExplorer } from "@/components/ImpiantiBoard";
 import { NuovoImpianto } from "@/components/NuovoImpianto";
+import { currentUser } from "@/lib/auth";
 import { ARCHIVE_FOLDERS } from "@/lib/aziende";
 import { parseFiltri, type SearchParams } from "@/lib/filters";
+import { aziendeVisibili } from "@/lib/ruoli";
 import type { Documento } from "@/lib/types";
 import { listLooseDocumenti, listImpianti } from "@/lib/impianti";
 
@@ -15,8 +18,11 @@ function aziendaOf(file: Documento) {
 }
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<SearchParams> }) {
+  const user = await currentUser();
+  if (!user) redirect("/login");
+  const admin = user.ruolo === "admin";
   const filtri = parseFiltri(await searchParams);
-  const [rows, loose] = await Promise.all([listImpianti(), listLooseDocumenti()]);
+  const [rows, loose] = await Promise.all([listImpianti(aziendeVisibili(user)), admin ? listLooseDocumenti() : []]);
   const looseGroups = new Map<string, Documento[]>();
   for (const file of loose) {
     const key = aziendaOf(file);
@@ -30,7 +36,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <h1 className="text-2xl font-semibold tracking-tight">Tutti gli impianti</h1>
           <p className="text-sm text-[#5c564c]">Apri una scheda per scadenze, interventi e documenti.</p>
         </div>
-        <NuovoImpianto />
+        {admin && <NuovoImpianto />}
       </div>
       <ImpiantiExplorer rows={rows} initial={filtri} />
       {loose.length > 0 && (

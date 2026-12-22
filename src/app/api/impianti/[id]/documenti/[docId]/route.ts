@@ -1,6 +1,6 @@
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
-import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth";
+import { adminOnly } from "@/lib/auth";
 import { ensureReady } from "@/lib/bootstrap";
 import { query } from "@/lib/db";
 import { deleteStoredFile } from "@/lib/files";
@@ -17,10 +17,8 @@ export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string; docId: string }> }
 ) {
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
-  if (!verifySessionToken(token)) {
-    return NextResponse.json({ error: "Non autorizzato" }, { status: 401 });
-  }
+  const denied = await adminOnly();
+  if (denied) return denied;
   await ensureReady();
 
   const { id, docId } = await context.params;
@@ -56,10 +54,8 @@ export async function DELETE(
   request: NextRequest,
   context: { params: Promise<{ id: string; docId: string }> }
 ) {
-  const token = request.cookies.get(SESSION_COOKIE)?.value;
-  if (!verifySessionToken(token)) {
-    return NextResponse.json({ error: "Non autorizzato" }, { status: 401 });
-  }
+  const denied = await adminOnly();
+  if (denied) return denied;
   await ensureReady();
 
   const { id, docId } = await context.params;

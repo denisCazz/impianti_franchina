@@ -1,60 +1,102 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
+import { cache } from "react";
+import { ensureReady } from "./bootstrap";
+import { query } from "./db";
+import { vedeAzienda, type Utente } from "./ruoli";
 
 export const SESSION_COOKIE = "impianti_session";
+const SESSION_DAYS = 30;
+
+type UserRow = Utente & { password_hash: string };
 
 function secret() {
-  return process.env.AUTH_SECRET || "impianti-franchina-session";
+  const value = process.env.AUTH_SECRET;
+  if (value) return value;
+  if (process.env.NODE_ENV === "production") throw new Error("AUTH_SECRET mancante");
+  return "impianti-franchina-session";
 }
 
-export function hashPassword(password: string) {
-  return crypto.createHash("sha256").update(`franchina:${password}`).digest("hex");
+function sign(payload: string) {
+  return crypto.createHmac("sha256", secret()).update(payload).digest("base64url");
 }
 
-export function checkPassword(password: string, stored: string) {
-  const hashed = hashPassword(password);
-  const left = Buffer.from(hashed);
-  const right = Buffer.from(stored);
-  if (left.length !== right.length) return false;
-  return crypto.timingSafeEqual(left, right);
+// Changes with the password, so a reset closes the sessions already open.
+function versione(passwordHash: string) {
+  return crypto.createHash("sha256").update(passwordHash).digest("base64url").slice(0, 12);
 }
 
-export function createSessionToken(email: string) {
+export async function apriSessione(user: { id: number; password_hash: string }) {
   const payload = Buffer.from(
-    JSON.stringify({ email, exp: Date.now() + 1000 * 60 * 60 * 24 * 30 }),
+    JSON.stringify({ id: user.id, v: versione(user.password_hash), exp: Date.now() + 1000 * 60 * 60 * 24 * SESSION_DAYS }),
     "utf8"
   ).toString("base64url");
-  const sig = crypto.createHmac("sha256", secret()).update(payload).digest("base64url");
-  return `${payload}.${sig}`;
+  const jar = await cookies();
+  jar.set(SESSION_COOKIE, `${payload}.${sign(payload)}`, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 24 * SESSION_DAYS,
+  });
 }
 
-export function verifySessionToken(token?: string | null) {
-  if (!token || !token.includes(".")) return null;
-  const [payload, sig] = token.split(".");
+function leggiToken(token?: string | null) {
+  const [payload, sig] = (token || "").split(".");
   if (!payload || !sig) return null;
-  const expected = crypto.createHmac("sha256", secret()).update(payload).digest("base64url");
   const left = Buffer.from(sig);
-  const right = Buffer.from(expected);
+  const right = Buffer.from(sign(payload));
   if (left.length !== right.length || !crypto.timingSafeEqual(left, right)) return null;
   try {
-    const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as {
-      email?: string;
-      exp?: number;
-    };
-    if (!parsed.email || (parsed.exp && Date.now() > parsed.exp)) return null;
-    return { email: parsed.email };
+    const parsed = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { id?: number; v?: string; exp?: number };
+    if (!parsed.id || !parsed.v || !parsed.exp || Date.now() > parsed.exp) return null;
+    return { id: parsed.id, v: parsed.v };
   } catch {
     return null;
   }
 }
 
-export async function currentUser() {
+// Role, companies and status are read from the database at every request:
+// a change made by the admin applies at once, without waiting for a new login.
+export const currentUser = cache(async (): Promise<Utente | null> => {
   const jar = await cookies();
-  return verifySessionToken(jar.get(SESSION_COOKIE)?.value);
-}
+  const session = leggiToken(jar.get(SESSION_COOKIE)?.value);
+  if (!session) return null;
+  await ensureReady();
+  const found = await query<UserRow>(
+    `SELECT id, email, nome, ruolo, aziende, password_hash FROM users WHERE id = $1 AND attivo`,
+    [session.id]
+  );
+  const row = found.rows[0];
+  if (!row || versione(row.password_hash) !== session.v) return null;
+  return { id: row.id, email: row.email, nome: row.nome, ruolo: row.ruolo, aziende: row.aziende };
+});
 
 export async function requireUser() {
   const user = await currentUser();
   if (!user) throw new Error("Non autorizzato");
   return user;
+}
+
+export async function requireAdmin() {
+  const user = await requireUser();
+  if (user.ruolo !== "admin") throw new Error("Operazione riservata all'amministratore");
+  return user;
+}
+
+// For the few things an operator may write: the plant must belong to one of their companies.
+export async function requireImpianto(impiantoId: number) {
+  const user = await requireUser();
+  const found = await query<{ azienda: string | null }>(`SELECT azienda FROM impianti WHERE id = $1`, [impiantoId]);
+  if (!found.rows[0] || !vedeAzienda(user, found.rows[0].azienda)) throw new Error("Impianto non trovato");
+  return user;
+}
+
+// For API routes: the error response to return, or null when the user is an admin.
+export async function adminOnly() {
+  const user = await currentUser();
+  if (!user) return NextResponse.json({ error: "Non autorizzato" }, { status: 401 });
+  if (user.ruolo !== "admin") return NextResponse.json({ error: "Operazione riservata all'amministratore" }, { status: 403 });
+  return null;
 }
