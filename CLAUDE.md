@@ -16,3 +16,10 @@
 - La chat sta nel repo `assistente-gestionale`, uguale per tutte le app. Qui ci sono solo gli strumenti
   sugli impianti (`src/lib/assistente.ts`), chiamati dal servizio con `ASSISTENTE_TOKEN`.
 - È riservato agli admin. Chi aggiunge un campo o una sezione all'impianto aggiorna anche gli strumenti.
+
+## Accesso unico (repo `accessi-franchina`)
+
+- Le persone collegate (`users.accessi_id`) si gestiscono in Accessi: nome, ruolo, società e sospensione arrivano
+  da lì (`src/lib/accessi.ts`, `/api/accessi`, protetto da `ACCESSI_TOKEN`). In `/persone` si possono solo scollegare.
+- I permessi si controllano sempre qui, a ogni richiesta. Accessi non vede e non modifica l'admin principale.
+- Gli account si collegano, non si ricreano. Il login locale resta finché tutti entrano da Accessi.

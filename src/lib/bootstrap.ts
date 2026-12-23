@@ -38,6 +38,10 @@ async function setup() {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS ruolo TEXT NOT NULL DEFAULT 'operatore' CHECK (ruolo IN ('admin', 'operatore'));
     ALTER TABLE users ADD COLUMN IF NOT EXISTS aziende TEXT[] NOT NULL DEFAULT '{}';
     ALTER TABLE users ADD COLUMN IF NOT EXISTS attivo BOOLEAN NOT NULL DEFAULT true;
+    -- The person of the shared sign-in (repo accessi-franchina) this account belongs to, if any.
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS accessi_id INTEGER UNIQUE;
+    -- Raised to close the sessions already open without touching the local password.
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS sessioni INTEGER NOT NULL DEFAULT 0;
     CREATE TABLE IF NOT EXISTS impianti (
       id SERIAL PRIMARY KEY,
       numero INTEGER,
