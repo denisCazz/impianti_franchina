@@ -1,9 +1,9 @@
 "use client";
 
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2, Unlink } from "lucide-react";
 import { useActionState, useEffect, useState } from "react";
 import { AZIENDE } from "@/lib/aziende";
-import { eliminaPersonaAction, salvaPersonaAction, type Persona } from "@/lib/persone";
+import { eliminaPersonaAction, salvaPersonaAction, scollegaPersonaAction, type Persona } from "@/lib/persone";
 import { RUOLI, type Ruolo } from "@/lib/ruoli";
 
 const input = "mt-1 w-full rounded-xl border border-[#e4dccb] bg-white px-3 py-2 outline-none ring-[#1d6b3a] focus:ring-2";
@@ -59,6 +59,20 @@ export function PersonePanel({ persone, mioId }: { persone: Persona[]; mioId: nu
               </div>
               {persona.principale ? (
                 <span className="text-xs text-[#6b645a]">Amministratore principale</span>
+              ) : persona.collegata ? (
+                <form
+                  action={scollegaPersonaAction}
+                  onSubmit={(event) => {
+                    if (!window.confirm(`Scollegare ${persona.nome} da Accessi? Si gestirà di nuovo da qui, con la password di questa app.`)) event.preventDefault();
+                  }}
+                  className="flex items-center gap-3"
+                >
+                  <input type="hidden" name="id" value={persona.id} />
+                  <span className="text-xs text-[#6b645a]">Si gestisce da Accessi</span>
+                  <button className="inline-flex items-center gap-1.5 rounded-xl border border-[#e4dccb] bg-white px-3 py-2 text-sm">
+                    <Unlink className="h-4 w-4" aria-hidden /> Scollega
+                  </button>
+                </form>
               ) : (
                 <div className="flex items-center gap-1">
                   <button
