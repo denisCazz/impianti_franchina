@@ -141,7 +141,7 @@ export async function saveImpiantoAction(formData: FormData) {
 
 export async function saveNoteAction(formData: FormData) {
   const id = Number(formData.get("id"));
-  await requireImpianto(id);
+  await requireImpianto(id, "note");
   const note = String(formData.get("note") || "");
   await query(`UPDATE impianti SET note = $2, updated_at = now() WHERE id = $1`, [id, note]);
   revalidatePath(`/impianti/${id}`);
@@ -149,7 +149,7 @@ export async function saveNoteAction(formData: FormData) {
 
 export async function addInterventoAction(formData: FormData) {
   const id = Number(formData.get("id"));
-  const user = await requireImpianto(id);
+  const user = await requireImpianto(id, "interventi");
   const descrizione = String(formData.get("descrizione") || "").trim();
   if (!descrizione) return;
   await query(
@@ -162,7 +162,7 @@ export async function addInterventoAction(formData: FormData) {
 export async function deleteInterventoAction(formData: FormData) {
   const id = Number(formData.get("id"));
   const impiantoId = Number(formData.get("impianto_id"));
-  await requireImpianto(impiantoId);
+  await requireImpianto(impiantoId, "interventi");
   await query(`DELETE FROM interventi WHERE id = $1 AND impianto_id = $2 AND origine = 'manuale'`, [id, impiantoId]);
   revalidatePath(`/impianti/${impiantoId}`);
 }

@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { cache } from "react";
 import { ensureReady } from "./bootstrap";
 import { query } from "./db";
-import { vedeAzienda, type Utente } from "./ruoli";
+import { vedeAzienda, vedeModulo, type Modulo, type Utente } from "./ruoli";
 
 export const SESSION_COOKIE = "impianti_session";
 const SESSION_DAYS = 30;
@@ -67,12 +67,12 @@ export const currentUser = cache(async (): Promise<Utente | null> => {
   if (!session) return null;
   await ensureReady();
   const found = await query<UserRow>(
-    `SELECT id, email, nome, ruolo, aziende, password_hash, sessioni FROM users WHERE id = $1 AND attivo`,
+    `SELECT id, email, nome, ruolo, aziende, moduli, password_hash, sessioni FROM users WHERE id = $1 AND attivo`,
     [session.id]
   );
   const row = found.rows[0];
   if (!row || versione(row) !== session.v) return null;
-  return { id: row.id, email: row.email, nome: row.nome, ruolo: row.ruolo, aziende: row.aziende };
+  return { id: row.id, email: row.email, nome: row.nome, ruolo: row.ruolo, aziende: row.aziende, moduli: row.moduli };
 });
 
 export async function requireUser() {
@@ -88,10 +88,11 @@ export async function requireAdmin() {
 }
 
 // For the few things an operator may write: the plant must belong to one of their companies.
-export async function requireImpianto(impiantoId: number) {
+export async function requireImpianto(impiantoId: number, modulo: Modulo) {
   const user = await requireUser();
   const found = await query<{ azienda: string | null }>(`SELECT azienda FROM impianti WHERE id = $1`, [impiantoId]);
   if (!found.rows[0] || !vedeAzienda(user, found.rows[0].azienda)) throw new Error("Impianto non trovato");
+  if (!vedeModulo(user, modulo)) throw new Error("Non autorizzato");
   return user;
 }
 

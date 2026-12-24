@@ -5,7 +5,7 @@ import { NuovoImpianto } from "@/components/NuovoImpianto";
 import { currentUser } from "@/lib/auth";
 import { ARCHIVE_FOLDERS } from "@/lib/aziende";
 import { parseFiltri, type SearchParams } from "@/lib/filters";
-import { aziendeVisibili } from "@/lib/ruoli";
+import { aziendeVisibili, vedeModulo } from "@/lib/ruoli";
 import type { Documento } from "@/lib/types";
 import { listLooseDocumenti, listImpianti } from "@/lib/impianti";
 
@@ -23,6 +23,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const admin = user.ruolo === "admin";
   const filtri = parseFiltri(await searchParams);
   const [rows, loose] = await Promise.all([listImpianti(aziendeVisibili(user)), admin ? listLooseDocumenti() : []]);
+  // The list goes to the browser whole: what this person may not see leaves the server empty.
+  const visibili = rows.map((row) => ({
+    ...row,
+    ...(!vedeModulo(user, "note") && { note: "" }),
+    ...(!vedeModulo(user, "documenti") && { documenti: 0, foto: 0 }),
+  }));
   const looseGroups = new Map<string, Documento[]>();
   for (const file of loose) {
     const key = aziendaOf(file);
@@ -38,7 +44,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         </div>
         {admin && <NuovoImpianto />}
       </div>
-      <ImpiantiExplorer rows={rows} initial={filtri} />
+      <ImpiantiExplorer rows={visibili} initial={filtri} />
       {loose.length > 0 && (
         <section className="mt-6 rounded-2xl border border-[#e4dccb] bg-[#fffdf8] p-4">
           <h2 className="font-semibold">Documenti non abbinati a un impianto</h2>
