@@ -5,7 +5,7 @@ import { currentUser } from "@/lib/auth";
 import { ensureReady } from "@/lib/bootstrap";
 import { query } from "@/lib/db";
 import { inlineKind, mimeFor, resolveStored } from "@/lib/files";
-import { vedeAzienda } from "@/lib/ruoli";
+import { vedeAzienda, vedeModulo } from "@/lib/ruoli";
 import { getFromR2, r2KeyFromPercorso } from "@/lib/r2";
 
 export const dynamic = "force-dynamic";
@@ -20,15 +20,16 @@ export async function GET(request: NextRequest, context: { params: Promise<{ id:
     const error = permesso ? "Link scaduto: riapri la chat dell'assistente e tocca di nuovo il documento" : "Non autorizzato";
     return NextResponse.json({ error }, { status: 401 });
   }
-  const found = await query<{ percorso: string; nome: string; azienda: string | null }>(
-    `SELECT d.percorso, d.nome, v.azienda
+  const found = await query<{ percorso: string; nome: string; azienda: string | null; fattura: boolean }>(
+    `SELECT d.percorso, d.nome, v.azienda,
+       COALESCE(d.cartella, '') = 'Fatture' OR EXISTS (SELECT 1 FROM fatture f WHERE f.documento_id = d.id) AS fattura
      FROM documenti d LEFT JOIN impianti v ON v.id = d.impianto_id
      WHERE d.id = $1`,
     [Number(id)]
   );
   const doc = found.rows[0];
-  // Files of other companies, or not linked to anything, do not exist for an operator.
-  if (!doc || (user && !vedeAzienda(user, doc.azienda))) return NextResponse.json({ error: "File non trovato" }, { status: 404 });
+  // Files of other companies or hidden modules, or not linked to anything, do not exist for an operator.
+  if (!doc || (user && !(vedeAzienda(user, doc.azienda) && vedeModulo(user, doc.fattura ? "fatture" : "documenti")))) return NextResponse.json({ error: "File non trovato" }, { status: 404 });
 
   const inline = inlineKind(doc.nome);
   const encoded = encodeURIComponent(doc.nome);

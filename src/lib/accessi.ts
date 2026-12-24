@@ -5,6 +5,7 @@ import { AZIENDE } from "./aziende";
 import { emailAdmin } from "./bootstrap";
 import { query } from "./db";
 import { hashPassword } from "./password";
+import { MODULI } from "./ruoli";
 
 /** Message for the admin of Accessi. scollegata: the link was removed here and must be chosen again. */
 export class Rifiuto extends Error {
@@ -25,7 +26,7 @@ export async function elenco() {
      FROM users WHERE email <> $1 ORDER BY nome, id`,
     [emailAdmin()]
   );
-  return { nome: "Impianti", societa: AZIENDE, persone: persone.rows };
+  return { nome: "Impianti", societa: AZIENDE, moduli: MODULI.map((item) => ({ ...item, base: true })), persone: persone.rows };
 }
 
 // Sent again until it gets an answer, so doing it twice must give the same result.
@@ -38,6 +39,8 @@ export async function salva(d: Dati) {
   if (d.ruolo !== "admin" && d.ruolo !== "operatore") no("Ruolo non valido");
   const societa = Array.isArray(d.societa) ? d.societa.map(String) : [];
   const aziende = d.ruolo === "admin" ? [] : AZIENDE.filter((name) => societa.includes(name));
+  const scelti = Array.isArray(d.moduli) ? d.moduli.map(String) : null;
+  const moduli = d.ruolo === "admin" || !scelti ? null : MODULI.map((item) => item.id).filter((modulo) => scelti.includes(modulo));
   const attivo = d.attivo === true;
   if (attivo && d.ruolo === "operatore" && !aziende.length) no("Serve almeno una società");
 
@@ -61,9 +64,9 @@ export async function salva(d: Dati) {
   if (!id) no("Persona scollegata da Impianti: scegli di nuovo l'account", true);
 
   await query(
-    `UPDATE users SET nome = $2, ruolo = $3, aziende = $4, attivo = $5, sessioni = sessioni + $6
+    `UPDATE users SET nome = $2, ruolo = $3, aziende = $4, attivo = $5, sessioni = sessioni + $6, moduli = $9
      WHERE id = $1 AND accessi_id = $7 AND email <> $8`,
-    [id, nome, d.ruolo, aziende, attivo, d.chiudi === true || !attivo ? 1 : 0, persona, emailAdmin()]
+    [id, nome, d.ruolo, aziende, attivo, d.chiudi === true || !attivo ? 1 : 0, persona, emailAdmin(), moduli]
   );
   return { ok: true, id };
 }

@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { addInterventoAction, deleteInterventoAction, saveNoteAction, saveImpiantoAction } from "@/lib/actions";
 import { SEZIONI } from "@/lib/aziende";
 import { deadlines, formatDate } from "@/lib/dates";
+import type { Modulo } from "@/lib/ruoli";
 import type { Documento, Fattura, Intervento, Impianto } from "@/lib/types";
 import { FattureSection } from "./FattureSection";
 
@@ -33,6 +34,7 @@ export function ImpiantoDetail({
   fatture,
   r2Active,
   admin,
+  vede,
 }: {
   impianto: Impianto;
   interventi: Intervento[];
@@ -40,6 +42,8 @@ export function ImpiantoDetail({
   fatture: Fattura[];
   r2Active: boolean;
   admin: boolean;
+  // Modules this person can see; the others arrive empty from the server.
+  vede: Modulo[];
 }) {
   const router = useRouter();
   const docInputRef = useRef<HTMLInputElement>(null);
@@ -217,51 +221,55 @@ export function ImpiantoDetail({
         </dl>
       )}
 
-      <section className="rounded-2xl border border-[#e4dccb] bg-[#fffdf8] p-4">
-        <h2 className="text-lg font-semibold">Note</h2>
-        <form action={saveNoteAction} className="mt-3">
-          <input type="hidden" name="id" value={impianto.id} />
-          <textarea
-            name="note"
-            defaultValue={impianto.note}
-            rows={5}
-            placeholder="Promemoria, accessi, cosa controllare alla prossima manutenzione…"
-            className="w-full rounded-xl border border-[#e4dccb] bg-white px-3 py-2 text-sm outline-none ring-[#1d6b3a] focus:ring-2"
-          />
-          <button className="mt-3 rounded-xl bg-[#1c1915] px-4 py-2 text-sm font-semibold text-white">Salva nota</button>
-        </form>
-      </section>
+      {vede.includes("note") && (
+        <section className="rounded-2xl border border-[#e4dccb] bg-[#fffdf8] p-4">
+          <h2 className="text-lg font-semibold">Note</h2>
+          <form action={saveNoteAction} className="mt-3">
+            <input type="hidden" name="id" value={impianto.id} />
+            <textarea
+              name="note"
+              defaultValue={impianto.note}
+              rows={5}
+              placeholder="Promemoria, accessi, cosa controllare alla prossima manutenzione…"
+              className="w-full rounded-xl border border-[#e4dccb] bg-white px-3 py-2 text-sm outline-none ring-[#1d6b3a] focus:ring-2"
+            />
+            <button className="mt-3 rounded-xl bg-[#1c1915] px-4 py-2 text-sm font-semibold text-white">Salva nota</button>
+          </form>
+        </section>
+      )}
 
-      <section className="rounded-2xl border border-[#e4dccb] bg-[#fffdf8] p-4">
-        <h2 className="text-lg font-semibold">Interventi</h2>
-        <form action={addInterventoAction} className="mt-3 grid gap-2 sm:grid-cols-[10rem_1fr_auto]">
-          <input type="hidden" name="id" value={impianto.id} />
-          <input name="data" type="date" className="rounded-xl border border-[#e4dccb] bg-white px-3 py-2 text-sm" />
-          <input name="descrizione" required placeholder="Descrizione dell’intervento" className="rounded-xl border border-[#e4dccb] bg-white px-3 py-2 text-sm" />
-          <button className="rounded-xl bg-[#1d6b3a] px-4 py-2 text-sm font-semibold text-white">Aggiungi</button>
-        </form>
-        <ul className="mt-4 divide-y divide-[#f0e9dc]">
-          {interventi.map((item) => (
-            <li key={item.id} className="flex items-start justify-between gap-3 py-3">
-              <div>
-                <p className="tabular text-xs font-semibold text-[#1d6b3a]">{formatDate(item.data)}</p>
-                <p className="text-sm">{item.descrizione}</p>
-                {item.autore && <p className="text-xs text-[#7a7368]">{item.autore}</p>}
-              </div>
-              {item.origine === "manuale" && (
-                <form action={deleteInterventoAction}>
-                  <input type="hidden" name="id" value={item.id} />
-                  <input type="hidden" name="impianto_id" value={impianto.id} />
-                  <button className="text-xs text-[#8a8174]">Elimina</button>
-                </form>
-              )}
-            </li>
-          ))}
-          {interventi.length === 0 && <li className="py-3 text-sm text-[#6b645a]">Nessun intervento registrato.</li>}
-        </ul>
-      </section>
+      {vede.includes("interventi") && (
+        <section className="rounded-2xl border border-[#e4dccb] bg-[#fffdf8] p-4">
+          <h2 className="text-lg font-semibold">Interventi</h2>
+          <form action={addInterventoAction} className="mt-3 grid gap-2 sm:grid-cols-[10rem_1fr_auto]">
+            <input type="hidden" name="id" value={impianto.id} />
+            <input name="data" type="date" className="rounded-xl border border-[#e4dccb] bg-white px-3 py-2 text-sm" />
+            <input name="descrizione" required placeholder="Descrizione dell’intervento" className="rounded-xl border border-[#e4dccb] bg-white px-3 py-2 text-sm" />
+            <button className="rounded-xl bg-[#1d6b3a] px-4 py-2 text-sm font-semibold text-white">Aggiungi</button>
+          </form>
+          <ul className="mt-4 divide-y divide-[#f0e9dc]">
+            {interventi.map((item) => (
+              <li key={item.id} className="flex items-start justify-between gap-3 py-3">
+                <div>
+                  <p className="tabular text-xs font-semibold text-[#1d6b3a]">{formatDate(item.data)}</p>
+                  <p className="text-sm">{item.descrizione}</p>
+                  {item.autore && <p className="text-xs text-[#7a7368]">{item.autore}</p>}
+                </div>
+                {item.origine === "manuale" && (
+                  <form action={deleteInterventoAction}>
+                    <input type="hidden" name="id" value={item.id} />
+                    <input type="hidden" name="impianto_id" value={impianto.id} />
+                    <button className="text-xs text-[#8a8174]">Elimina</button>
+                  </form>
+                )}
+              </li>
+            ))}
+            {interventi.length === 0 && <li className="py-3 text-sm text-[#6b645a]">Nessun intervento registrato.</li>}
+          </ul>
+        </section>
+      )}
 
-      <FattureSection impiantoId={impianto.id} initialFatture={fatture} r2Active={r2Active} admin={admin} />
+      {vede.includes("fatture") && <FattureSection impiantoId={impianto.id} initialFatture={fatture} r2Active={r2Active} admin={admin} />}
 
       {foto.length > 0 && (
         <section className="rounded-2xl border border-[#e4dccb] bg-[#fffdf8] p-4">
@@ -336,118 +344,120 @@ export function ImpiantoDetail({
         </section>
       )}
 
-      <section className="rounded-2xl border border-[#e4dccb] bg-[#fffdf8] p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <h2 className="text-lg font-semibold">Documenti</h2>
-            {r2Active && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-900">
-                <Cloud className="h-3 w-3" /> R2
-              </span>
+      {vede.includes("documenti") && (
+        <section className="rounded-2xl border border-[#e4dccb] bg-[#fffdf8] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <h2 className="text-lg font-semibold">Documenti</h2>
+              {r2Active && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-900">
+                  <Cloud className="h-3 w-3" /> R2
+                </span>
+              )}
+            </div>
+            <input
+              value={fileQuery}
+              onChange={(event) => setFileQuery(event.target.value)}
+              placeholder="Cerca un file"
+              className="rounded-xl border border-[#e4dccb] bg-white px-3 py-2 text-sm"
+            />
+          </div>
+
+          {admin && (
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOverDoc(true);
+              }}
+              onDragLeave={() => setDragOverDoc(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOverDoc(false);
+                void handleDocumentUpload(e.dataTransfer.files);
+              }}
+              className={`mt-3 flex flex-col items-center justify-between gap-3 rounded-2xl border-2 border-dashed p-4 transition sm:flex-row ${
+                dragOverDoc ? "border-[#1d6b3a] bg-emerald-50/70" : "border-[#d8cebb] bg-[#fbf8f1]"
+              }`}
+            >
+              <input
+                ref={docInputRef}
+                type="file"
+                multiple
+                className="hidden"
+                onChange={(e) => void handleDocumentUpload(e.target.files)}
+              />
+              <div className="text-center sm:text-left">
+                <p className="text-sm font-semibold text-[#1c1915]">Carica libretti, polizze, foto o documenti</p>
+                <p className="text-xs text-[#6b645a]">
+                  Trascina uno o più file qui oppure clicca il tasto per scegliere (caricamento immediato).
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={uploadingDoc}
+                onClick={() => docInputRef.current?.click()}
+                className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#1c1915] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#332e27] disabled:opacity-60"
+              >
+                {uploadingDoc ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                {uploadingDoc ? "Caricamento…" : "Carica file"}
+              </button>
+            </div>
+          )}
+
+          {docFeedback && (
+            <p
+              className={`mt-3 rounded-xl border px-3 py-2 text-xs ${
+                docFeedback.type === "err"
+                  ? "border-red-200 bg-red-50 text-red-900"
+                  : "border-emerald-200 bg-emerald-50 text-emerald-950"
+              }`}
+            >
+              {docFeedback.text}
+            </p>
+          )}
+
+          <div className="mt-4 space-y-5">
+            {[...groups.entries()].map(([folder, files]) => (
+              <div key={folder}>
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-[#7a7368]">{folder}</h3>
+                <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {files.map((file) => (
+                    <li key={file.id} className="flex items-center gap-2 rounded-xl border border-[#efe7d8] bg-white pr-2 hover:border-[#1d6b3a]">
+                      <a
+                        href={`/api/files/${file.id}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2"
+                      >
+                        <span className="grid h-12 w-14 shrink-0 place-items-center rounded-lg bg-[#f3efe6] text-[10px] font-bold uppercase text-[#5c564c]">
+                          {file.nome.split(".").pop()}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-medium">{file.nome}</span>
+                          <span className="text-xs text-[#7a7368]">{sizeLabel(file.bytes)}</span>
+                        </span>
+                      </a>
+                      {admin && !file.percorso.startsWith("archivio/") && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteDoc(file)}
+                          title="Elimina file"
+                          className="shrink-0 rounded-lg p-1.5 text-[#8a8174] hover:bg-red-50 hover:text-red-700"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+            {groups.size === 0 && (
+              <p className="text-sm text-[#6b645a]">{q ? "Nessun documento trovato." : "Nessun documento collegato."}</p>
             )}
           </div>
-          <input
-            value={fileQuery}
-            onChange={(event) => setFileQuery(event.target.value)}
-            placeholder="Cerca un file"
-            className="rounded-xl border border-[#e4dccb] bg-white px-3 py-2 text-sm"
-          />
-        </div>
-
-        {admin && (
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDragOverDoc(true);
-            }}
-            onDragLeave={() => setDragOverDoc(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setDragOverDoc(false);
-              void handleDocumentUpload(e.dataTransfer.files);
-            }}
-            className={`mt-3 flex flex-col items-center justify-between gap-3 rounded-2xl border-2 border-dashed p-4 transition sm:flex-row ${
-              dragOverDoc ? "border-[#1d6b3a] bg-emerald-50/70" : "border-[#d8cebb] bg-[#fbf8f1]"
-            }`}
-          >
-            <input
-              ref={docInputRef}
-              type="file"
-              multiple
-              className="hidden"
-              onChange={(e) => void handleDocumentUpload(e.target.files)}
-            />
-            <div className="text-center sm:text-left">
-              <p className="text-sm font-semibold text-[#1c1915]">Carica libretti, polizze, foto o documenti</p>
-              <p className="text-xs text-[#6b645a]">
-                Trascina uno o più file qui oppure clicca il tasto per scegliere (caricamento immediato).
-              </p>
-            </div>
-            <button
-              type="button"
-              disabled={uploadingDoc}
-              onClick={() => docInputRef.current?.click()}
-              className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-[#1c1915] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#332e27] disabled:opacity-60"
-            >
-              {uploadingDoc ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-              {uploadingDoc ? "Caricamento…" : "Carica file"}
-            </button>
-          </div>
-        )}
-
-        {docFeedback && (
-          <p
-            className={`mt-3 rounded-xl border px-3 py-2 text-xs ${
-              docFeedback.type === "err"
-                ? "border-red-200 bg-red-50 text-red-900"
-                : "border-emerald-200 bg-emerald-50 text-emerald-950"
-            }`}
-          >
-            {docFeedback.text}
-          </p>
-        )}
-
-        <div className="mt-4 space-y-5">
-          {[...groups.entries()].map(([folder, files]) => (
-            <div key={folder}>
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-[#7a7368]">{folder}</h3>
-              <ul className="mt-2 grid gap-2 sm:grid-cols-2">
-                {files.map((file) => (
-                  <li key={file.id} className="flex items-center gap-2 rounded-xl border border-[#efe7d8] bg-white pr-2 hover:border-[#1d6b3a]">
-                    <a
-                      href={`/api/files/${file.id}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2"
-                    >
-                      <span className="grid h-12 w-14 shrink-0 place-items-center rounded-lg bg-[#f3efe6] text-[10px] font-bold uppercase text-[#5c564c]">
-                        {file.nome.split(".").pop()}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block truncate text-sm font-medium">{file.nome}</span>
-                        <span className="text-xs text-[#7a7368]">{sizeLabel(file.bytes)}</span>
-                      </span>
-                    </a>
-                    {admin && !file.percorso.startsWith("archivio/") && (
-                      <button
-                        type="button"
-                        onClick={() => void handleDeleteDoc(file)}
-                        title="Elimina file"
-                        className="shrink-0 rounded-lg p-1.5 text-[#8a8174] hover:bg-red-50 hover:text-red-700"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-          {groups.size === 0 && (
-            <p className="text-sm text-[#6b645a]">{q ? "Nessun documento trovato." : "Nessun documento collegato."}</p>
-          )}
-        </div>
-      </section>
+        </section>
+      )}
     </div>
   );
 }

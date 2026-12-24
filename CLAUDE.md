@@ -6,6 +6,8 @@
 - **operatore** consulta soltanto; può scrivere solo note e interventi, e vede solo le società
   abilitate dall'admin (stesso modello dell'app Mezzi).
 - Persone, ruoli e società si gestiscono in `/persone` (solo admin).
+- L'admin sceglie in Accessi i moduli che ogni operatore vede (`users.moduli`, elenco in `src/lib/ruoli.ts`). NULL = tutti.
+  I dati di un modulo negato non escono dal server, file compresi. La scheda di base si vede sempre.
 - I permessi si controllano sul server in ogni pagina, azione e API: nascondere un pulsante non basta.
 - Ruolo e stato si leggono dal database a ogni richiesta: una sospensione vale subito.
 - L'admin entra anche dalla dashboard del sito Franchina: token firmato con `INTEGRAZIONE_TOKEN`

@@ -42,6 +42,8 @@ async function setup() {
     ALTER TABLE users ADD COLUMN IF NOT EXISTS accessi_id INTEGER UNIQUE;
     -- Raised to close the sessions already open without touching the local password.
     ALTER TABLE users ADD COLUMN IF NOT EXISTS sessioni INTEGER NOT NULL DEFAULT 0;
+    -- Modules an operator can open; NULL = all of them.
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS moduli TEXT[];
     CREATE TABLE IF NOT EXISTS impianti (
       id SERIAL PRIMARY KEY,
       numero INTEGER,
