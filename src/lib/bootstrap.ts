@@ -127,7 +127,7 @@ async function setup() {
   await syncAdmin();
 
   await syncDocuments();
-  backupDatabaseToR2(false).catch(() => {});
+  backupDatabaseToR2(false).catch((error) => console.error("Backup non riuscito", error));
 }
 
 function folderOwner(relative: string, folders: Array<{ cartella: string; id: number }>) {
@@ -179,7 +179,8 @@ async function syncDocuments() {
   }
 
   const present = new Set(percorsi);
-  for (const relative of await listUploadFiles()) {
+  const uploads = await listUploadFiles();
+  for (const relative of uploads) {
     const normalized = relative.replaceAll("\\", "/");
     const percorso = `uploads/${normalized}`;
     present.add(percorso);
@@ -198,10 +199,13 @@ async function syncDocuments() {
     );
   }
 
-  if (present.size > 0) {
+  // Rows of files that are gone are removed, but an empty folder means the disk is not there
+  // (volume not mounted): deleting then would lose the links to invoices and maintenance.
+  for (const [prefix, found] of [["archivio/", percorsi.length], ["uploads/", uploads.length]] as const) {
+    if (!found) continue;
     await query(
-      `DELETE FROM documenti WHERE percorso NOT LIKE 'r2/%' AND NOT (percorso = ANY($1::text[]))`,
-      [[...present]]
+      `DELETE FROM documenti WHERE starts_with(percorso, $1) AND NOT (percorso = ANY($2::text[]))`,
+      [prefix, [...present]]
     );
   }
 }

@@ -28,7 +28,8 @@ const fails = (globalForLogin.loginFails ??= new Map());
 
 export async function loginAction(_state: { error: string } | null, formData: FormData) {
   await ensureReady();
-  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  // The proxy writes the last address; earlier ones can be made up by the caller.
+  const ip = (await headers()).get("x-forwarded-for")?.split(",").pop()?.trim() || "local";
   const f = fails.get(ip) || { n: 0, t: 0 };
   const recente = Date.now() - f.t < 10 * 60_000;
   if (f.n >= 8 && recente) return { error: "Troppi tentativi. Riprova tra 10 minuti." };
