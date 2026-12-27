@@ -12,6 +12,9 @@
 - Ruolo e stato si leggono dal database a ogni richiesta: una sospensione vale subito.
 - L'admin entra anche dalla dashboard del sito Franchina: token firmato con `INTEGRAZIONE_TOKEN`
   (stesso valore nel sito), valido un minuto e una sola volta, verificato in `src/lib/sso.ts`.
+  Il token può contenere la pagina da aprire (`vai`): solo un percorso di questa app.
+- La dashboard del sito legge numeri e manutenzioni e verifiche in scadenza da `/api/integrazioni/riepilogo`
+  (sola lettura, stesso token). Il formato è uguale in tutte le app: se cambia, cambiarlo anche in `sito-franchina/riepilogo.js`.
 
 ## Assistente (messaggi e vocali)
 
