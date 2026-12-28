@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import { SESSION_COOKIE, apriSessione, requireAdmin, requireImpianto } from "./auth";
 import { emailAdmin, ensureReady } from "./bootstrap";
+import { erroreCodice, segretoCodice } from "./codice";
 import { query } from "./db";
 import { saveStoredFile } from "./files";
 import { checkPassword } from "./password";
@@ -26,7 +27,8 @@ function cleanDate(value: FormDataEntryValue | null) {
 const globalForLogin = globalThis as unknown as { loginFails?: Map<string, { n: number; t: number }> };
 const fails = (globalForLogin.loginFails ??= new Map());
 
-export async function loginAction(_state: { error: string } | null, formData: FormData) {
+// codice: the password is right, now the page asks for the phone code and sends everything again.
+export async function loginAction(formData: FormData): Promise<{ error?: string; codice?: boolean }> {
   await ensureReady();
   // The proxy writes the last address; earlier ones can be made up by the caller.
   const ip = (await headers()).get("x-forwarded-for")?.split(",").pop()?.trim() || "local";
@@ -48,6 +50,12 @@ export async function loginAction(_state: { error: string } | null, formData: Fo
     return { error: "Email o password non validi." };
   }
   fails.delete(ip);
+  if (email === emailAdmin() && segretoCodice()) {
+    const codice = String(formData.get("codice") || "");
+    if (!codice) return { codice: true };
+    const error = erroreCodice(codice);
+    if (error) return { codice: true, error };
+  }
   await apriSessione(user);
   redirect("/");
 }

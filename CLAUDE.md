@@ -3,6 +3,8 @@
 ## Accessi e ruoli (deciso dal proprietario, dicembre 2026)
 
 - **admin** vede e fa tutto. Utente e password admin restano quelli attuali: non cambiarli senza richiesta.
+- L'admin principale entra con password e codice a 6 cifre del telefono (`ADMIN_TOTP`, stesso valore in tutte le app, `src/lib/codice.ts`);
+  la sua sessione dura 7 giorni. Tutti gli altri entrano come prima, senza codice. Dalla dashboard del sito il codice non si ripete.
 - **operatore** consulta soltanto; può scrivere solo note e interventi, e vede solo le società
   abilitate dall'admin (stesso modello dell'app Mezzi).
 - Persone, ruoli e società si gestiscono in `/persone` (solo admin).
