@@ -71,20 +71,22 @@ async function walk(dir: string, prefix = ""): Promise<string[]> {
   return files;
 }
 
-export async function listArchiveFiles() {
+// All or nothing: with a folder that cannot be read the list is empty, never partial.
+async function listFiles(root: string) {
   try {
-    return await walk(storageRoot());
-  } catch {
+    return await walk(root);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") console.error(`Cartella non leggibile: ${root}`, error);
     return [];
   }
 }
 
+export async function listArchiveFiles() {
+  return listFiles(storageRoot());
+}
+
 export async function listUploadFiles() {
-  try {
-    return await walk(uploadRoot());
-  } catch {
-    return [];
-  }
+  return listFiles(uploadRoot());
 }
 
 export function sanitizeFilename(name: string) {

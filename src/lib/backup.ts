@@ -2,6 +2,16 @@ import { gzipSync } from "zlib";
 import { query } from "./db";
 import { isR2Configured, uploadToR2 } from "./r2";
 
+// Every table created in bootstrap.ts: a new one must be added here too ("meta" is saved apart).
+const TABLES = [
+  "users",
+  "impianti",
+  "interventi",
+  "documenti",
+  "fatture",
+  "fattura_voci",
+] as const;
+
 export async function backupDatabaseToR2(force = false) {
   if (!isR2Configured()) return { ok: false, reason: "R2 non configurato" };
 
@@ -10,27 +20,16 @@ export async function backupDatabaseToR2(force = false) {
       `SELECT valore FROM meta WHERE chiave = 'last_r2_backup_at'`
     );
     const last = meta.rows[0]?.valore ? Date.parse(meta.rows[0].valore) : 0;
-    if (last && Date.now() - last < 1000 * 60 * 60 * 24) {
+    if (last && Date.now() - last < 1000 * 60 * 60 * 23) {
       return { ok: true, skipped: true };
     }
   }
 
-  const [impianti, interventi, documenti, fatture, fatturaVoci] = await Promise.all([
-    query(`SELECT * FROM impianti ORDER BY id`),
-    query(`SELECT * FROM interventi ORDER BY id`),
-    query(`SELECT * FROM documenti ORDER BY id`),
-    query(`SELECT * FROM fatture ORDER BY id`),
-    query(`SELECT * FROM fattura_voci ORDER BY id`),
-  ]);
-
-  const payload = {
-    exported_at: new Date().toISOString(),
-    impianti: impianti.rows,
-    interventi: interventi.rows,
-    documenti: documenti.rows,
-    fatture: fatture.rows,
-    fattura_voci: fatturaVoci.rows,
-  };
+  const payload: Record<string, unknown> = { exported_at: new Date().toISOString() };
+  for (const table of TABLES) {
+    payload[table] = (await query(`SELECT * FROM ${table} ORDER BY id`)).rows;
+  }
+  payload.meta = (await query(`SELECT * FROM meta ORDER BY chiave`)).rows;
 
   const gz = gzipSync(Buffer.from(JSON.stringify(payload), "utf8"));
   const day = new Date().toISOString().slice(0, 10);

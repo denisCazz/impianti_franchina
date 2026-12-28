@@ -5,7 +5,7 @@ const MAX_MS = 90_000;
 const globalForSso = globalThis as unknown as { ssoUsati?: Map<string, number> };
 const usati = (globalForSso.ssoUsati ??= new Map());
 
-type Gettone = { app?: string; exp?: number; id?: string; persona?: number };
+type Gettone = { app?: string; exp?: number; id?: string; persona?: number; vai?: string };
 
 function usa(uso: string, key: string | undefined, token: string | null, app: string): Gettone | null {
   const [payload, sig] = (token || "").split(".");
@@ -26,9 +26,13 @@ function usa(uso: string, key: string | undefined, token: string | null, app: st
   }
 }
 
-// The admin coming from the site (sito-franchina).
+// Where to land after signing in: a path of this app and nothing else.
+const percorso = (vai: unknown) => (typeof vai === "string" && /^\/(?!\/)[\w\-./?=&#%]{0,300}$/.test(vai) ? vai : "/");
+
+// The admin coming from the site (sito-franchina): the page they asked for, or null if the token is not valid.
 export function verificaSso(token: string | null, app: string) {
-  return usa("sso", process.env.INTEGRAZIONE_TOKEN, token, app) !== null;
+  const gettone = usa("sso", process.env.INTEGRAZIONE_TOKEN, token, app);
+  return gettone && percorso(gettone.vai);
 }
 
 // A person coming from the shared sign-in (accessi-franchina): their id there.
